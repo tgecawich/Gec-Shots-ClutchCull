@@ -86,7 +86,7 @@
 <script>
 (() => {
   // Shown in the header so a stale cached copy is visible instead of silent.
-  const BUILD = "2026-10-31 session-repeats";
+  const BUILD = "2026-10-31 per-folder-state";
   // Bumped from v1 DELIBERATELY. Saved state stores `at`, an index into the
   // generated pair sequence, and this build changed where repeat pairs are
   // inserted. Resuming an old session would therefore point `at` into a
@@ -114,8 +114,15 @@
   const SESSION = 150;
   let files = [], urls = new Map(), pairs = [], at = 0, results = [];
 
+  // Set once a folder is chosen: `${KEY}:${seed}`, so each shoot has its own
+  // saved session. Null before then, and save() no-ops rather than writing to
+  // a key that belongs to no folder.
+  let storeKey = null;
+
   const $ = id => document.getElementById(id);
-  const save = () => localStorage.setItem(KEY, JSON.stringify({ results, at }));
+  const save = () => {
+    if (storeKey) localStorage.setItem(storeKey, JSON.stringify({ results, at }));
+  };
   $("build").textContent = BUILD;
 
   // Deterministic PRNG, seeded from the file list.
@@ -230,12 +237,24 @@
       files = [...inp.files].filter(f => /\.(jpe?g|png|webp)$/i.test(f.name))
                             .sort((x, y) => x.name.localeCompare(y.name));
       if (files.length < 4) { alert("Need at least 4 photos."); return; }
-      pairs = buildPairs(files.length, seedFrom(files.map(f => f.name)));
-      const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+      const seed = seedFrom(files.map(f => f.name));
+      pairs = buildPairs(files.length, seed);
+      // Saved state is keyed PER FOLDER, via the same seed the pair order uses.
+      //
+      // It used to be one global key, which meant judging a second shoot in the
+      // same browser offered "Resume 154 saved comparisons?" from the FIRST
+      // shoot. Accepting would splice one shoot's filenames into another's
+      // results array and the exported CSV would contain pairs from two
+      // different games. read_comps drops rows whose frames are not in the
+      // folder, so the damage would have been silent data loss rather than an
+      // error, and the count would simply have looked low.
+      storeKey = `${KEY}:${seed}`;
+      const saved = JSON.parse(localStorage.getItem(storeKey) || "null");
       if (saved && saved.results?.length) {
-        const keep = confirm(`Resume ${saved.results.length} saved comparisons?`);
+        const keep = confirm(
+          `Resume ${saved.results.length} saved comparisons for THIS folder?`);
         if (keep) { results = saved.results; at = Math.min(saved.at, pairs.length); }
-        else localStorage.removeItem(KEY);
+        else localStorage.removeItem(storeKey);
       }
       show();
     };
