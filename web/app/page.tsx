@@ -27,7 +27,7 @@ const proof = [
 const TICKER = (
   <span>
     RAW FILES SUPPORTED <i>◆</i> CR3 · NEF · ARW · DNG <i>◆</i> LIGHTROOM XMP EXPORT <i>◆</i>{" "}
-    PHOTOS NEVER LEAVE YOUR DEVICE <i>◆</i> NO SIGN-UP <i>◆</i> FREE FOREVER <i>◆</i> BUILT ON THE SIDELINE <i>◆</i>{" "}
+    ORIGINALS NEVER LEAVE YOUR DEVICE <i>◆</i> NO SIGN-UP <i>◆</i> FREE FOREVER <i>◆</i> BUILT ON THE SIDELINE <i>◆</i>{" "}
   </span>
 );
 
@@ -46,11 +46,16 @@ export default async function Home() {
               <span className={s.brandSub}>BY GEC SHOTS</span>
             </span>
           </a>
+          {/* In page order, and each label names what it actually lands on.
+              "How it works" used to point at the ranked example, which is a
+              result, not steps. "Impact" is gone: these links only show above
+              980px, where the stats are already on screen inside the hero, so
+              clicking it did nothing. "Canvas" now opens the canvas tool
+              instead of the cull tab. */}
           <div className={s.navLinks}>
+            <a href="#shoot">Real shoot</a>
             <a href="#proof">Features</a>
-            <a href="#shoot">How it works</a>
-            <a href={APP_URL}>Canvas</a>
-            <a href="#impact">Impact</a>
+            <a href={`${APP_URL}#canvas`}>Canvas</a>
           </div>
           <a className={s.btn} href={APP_URL}>Launch app →</a>
         </div>
@@ -80,10 +85,13 @@ export default async function Home() {
             </p>
             <div className={s.cta}>
               <a className={`${s.btn} ${s.btnLg}`} href={APP_URL}>Cull my shoot free →</a>
-              <a className={`${s.btn} ${s.btnLg} ${s.btnGhost}`} href="#shoot">See how it works</a>
+              <a className={`${s.btn} ${s.btnLg} ${s.btnGhost}`} href="#shoot">See a real shoot ranked</a>
             </div>
+            {/* "Originals", not "photos". A 1400px copy of each frame IS sent to
+                the server to be scored, so "photos stay on your device" was not
+                true. The full-resolution files are what never leave. */}
             <div className={s.trust}>
-              Free forever &nbsp;·&nbsp; No sign-up &nbsp;·&nbsp; Photos stay on your device
+              Free forever &nbsp;·&nbsp; No sign-up &nbsp;·&nbsp; Originals stay on your device
             </div>
           </div>
 
@@ -217,8 +225,9 @@ export default async function Home() {
             <em>IN MINUTES, NOT HOURS.</em>
           </h2>
           <p>
-            Free, no sign-up, and your originals never leave your device. Built on the sideline
-            by a photographer who got tired of culling at 1am.
+            Free, no sign-up, and your originals never leave your device. Only a small copy
+            is sent to be scored, and it is deleted as soon as it is. Built on the sideline by
+            a photographer who got tired of culling at 1am.
           </p>
           <a className={`${s.btn} ${s.btnLg}`} style={{ marginTop: 32 }} href={APP_URL}>
             Launch ClutchCull →

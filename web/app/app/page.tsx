@@ -105,6 +105,33 @@ export default function AppPage() {
   // re-rank instantly instead of re-uploading and re-analyzing.
   const metricsRef = useRef<{ key: string; metrics: Metric[] } | null>(null);
 
+  // Deep link: /app#canvas opens the Instagram canvas tool.
+  //
+  // The landing page has a "Canvas" nav link, and it used to land on the cull
+  // tab, because which tool is showing lived only in React state and nothing
+  // read the URL. A hash rather than a query string on purpose: this page is
+  // statically prerendered, and useSearchParams would force a Suspense boundary
+  // (or a build error) for a value that only ever matters in the browser.
+  useEffect(() => {
+    const fromHash = () => {
+      if (window.location.hash === "#canvas") setMode("canvas");
+      else if (window.location.hash === "#cull") setMode("cull");
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
+  // Keep the URL in step with the tab, so a reload or a copied link reopens the
+  // same tool. Skipped on the first run: at that point `mode` is still the
+  // default, and writing it would erase the very #canvas the effect above is
+  // about to honour. replaceState, so switching tabs adds no history entries.
+  const modeSynced = useRef(false);
+  useEffect(() => {
+    if (!modeSynced.current) { modeSynced.current = true; return; }
+    const url = window.location.pathname + window.location.search + (mode === "canvas" ? "#canvas" : "");
+    window.history.replaceState(null, "", url);
+  }, [mode]);
+
   useEffect(() => {
     trackSessionStart();
     warmApi(); // wake the sleeping API so the first cull isn't a cold start
@@ -552,17 +579,25 @@ export default function AppPage() {
                   </button>
                   {advOpen && (
                     <div className="adv-body">
+                      {/* A bare "40" or "2" means nothing without a scale, so each
+                          slider names both of its ends. */}
                       <label className="control"><span>Sharpness strictness: <b>{settings.blur}</b></span>
                         <input type="range" min={0} max={100} value={settings.blur} onChange={(e) => set("blur", +e.target.value)} />
+                        <span className="range-ends" aria-hidden="true"><span>Lenient</span><span>Strict</span></span>
                         <em>Higher rejects softer frames. 40 suits most shoots.</em></label>
                       <label className="control"><span>Duplicate sensitivity: <b>{settings.dupes}</b></span>
                         <input type="range" min={0} max={10} value={settings.dupes} onChange={(e) => set("dupes", +e.target.value)} />
+                        <span className="range-ends" aria-hidden="true"><span>Exact copies only</span><span>Anything similar</span></span>
                         <em>Higher removes more near-identical burst frames.</em></label>
                     </div>
                   )}
                 </section>
 
-                <div className="trust-banner"><Icon n="lock" /><b>Your photos are safe.</b> Full-res originals stay on your device. Nothing is sold, shared, or used to train anything.</div>
+                {/* The sentence sits in ONE span. The banner is a flex row, so a bare
+                    <b> was its own flex item and got squeezed into a two-line
+                    column ("Your photos are / safe.") beside the rest. As a single
+                    item the bold lead-in flows inline like normal text. */}
+                <div className="trust-banner"><Icon n="lock" /><span><b>Your photos are safe.</b> Full-res originals stay on your device. Only a small copy is sent to be scored, and it is deleted as soon as it is. Nothing is sold, shared, or used to train anything.</span></div>
               </>
             )}
 
@@ -622,9 +657,11 @@ export default function AppPage() {
                     <label className="control"><span>Keepers: <b>{settings.top_n}</b></span>
                       <input type="range" min={1} max={300} value={settings.top_n} onChange={(e) => set("top_n", +e.target.value)} /></label>
                     <label className="control"><span>Sharpness strictness: <b>{settings.blur}</b></span>
-                      <input type="range" min={0} max={100} value={settings.blur} onChange={(e) => set("blur", +e.target.value)} /></label>
+                      <input type="range" min={0} max={100} value={settings.blur} onChange={(e) => set("blur", +e.target.value)} />
+                      <span className="range-ends" aria-hidden="true"><span>Lenient</span><span>Strict</span></span></label>
                     <label className="control"><span>Duplicate sensitivity: <b>{settings.dupes}</b></span>
-                      <input type="range" min={0} max={10} value={settings.dupes} onChange={(e) => set("dupes", +e.target.value)} /></label>
+                      <input type="range" min={0} max={10} value={settings.dupes} onChange={(e) => set("dupes", +e.target.value)} />
+                      <span className="range-ends" aria-hidden="true"><span>Exact copies only</span><span>Anything similar</span></span></label>
                     <p className="adjust-note">Changes re-rank instantly, no re-upload.</p>
                   </div>
                 )}

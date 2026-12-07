@@ -91,7 +91,11 @@
 .heroWrap { position: relative; z-index: 2; }
 .heroGrid {
   display: grid; grid-template-columns: 1.15fr 1fr; gap: var(--s6);
-  align-items: center; padding: var(--s5) 0 var(--s4);
+  /* padding-block, not the `padding` shorthand: this class shares an element
+     with .wrap, and `padding: X 0 Y` zeroed .wrap's side gutters, so on any
+     window narrower than the 1180px max-width the headline and photos ran to
+     the screen edge while every section below kept 32px. */
+  align-items: center; padding-block: var(--s5) var(--s4);
 }
 .stripes { position: absolute; top: 0; right: 48px; display: flex; gap: 9px; z-index: 3; }
 .stripes i { display: block; width: 15px; height: 58px; transform: skewX(-20deg); border-radius: 0 0 3px 3px; }
@@ -148,7 +152,7 @@
  * columns sit under a single unbroken gradient instead of four disconnected
  * dashes that each restart the ramp.
  */
-.impactIn { position: relative; z-index: 2; padding: var(--s3) 0 var(--s6); }
+.impactIn { position: relative; z-index: 2; padding-block: var(--s3) var(--s6); }
 .impactLab {
   display: flex; align-items: center; gap: 9px; font-size: 11px; font-weight: 800;
   letter-spacing: 0.2em; text-transform: uppercase; color: var(--orange); margin-bottom: var(--s3);
@@ -273,7 +277,7 @@
  * purely dimensional: nothing moves or is hidden, it only gets smaller.
  */
 @media (min-width: 981px) and (max-height: 780px) {
-  .heroGrid { padding: var(--s3) 0 var(--s2); gap: var(--s5); }
+  .heroGrid { padding-block: var(--s3) var(--s2); gap: var(--s5); }
   .l1 { font-size: 32px; }
   .l2 { font-size: 56px; }
   .sub { font-size: 15px; margin-top: var(--s2); }
@@ -283,7 +287,7 @@
   /* 3:2 rather than 4:3 takes ~40px off each photo row, and the crops are
      centred on the detected person so the tighter frame cuts nobody's head. */
   .hs { aspect-ratio: 3/2; }
-  .impactIn { padding: var(--s1) 0 var(--s5); }
+  .impactIn { padding-block: var(--s1) var(--s5); }
   .impactLab { margin-bottom: 12px; }
   .bigStats { gap: 12px; }
   .bigStat { padding: var(--s2); }
@@ -306,6 +310,16 @@
   .stripes { display: none; }
 }
 @media (max-width: 620px) {
+  /* Phones get a 20px gutter instead of 32px, on every section, not only the
+     hero. The hero used to have NO side gutter at all (a padding shorthand was
+     erasing it), and simply restoring the full 32px cost 64px of a 375px
+     screen: "SHOOT THE MOMENT." wrapped by 4px and the live-count line wrapped
+     too, which pushed the first counter 41px below a 740px viewport. 20px keeps
+     a real gutter and gets that height back, so the counters still land on
+     screen on open. The eyebrow tracking is tightened for the same reason: at
+     0.18em it is 358px wide and cannot fit one line of a 335px column. */
+  .wrap { padding: 0 20px; }
+  .eyebrow { letter-spacing: 0.1em; }
   .shots { grid-template-columns: 1fr 1fr; }
   .l1 { font-size: 30px; }
   .l2 { font-size: 42px; }
@@ -325,10 +339,10 @@
   .bigL { font-size: 9px; letter-spacing: 0.1em; margin-top: 7px; }
   /* Last 30px of slack, so the first row of counters clears a 740px phone
      viewport rather than teasing the top of the digits. */
-  .heroGrid { padding: var(--s2) 0 var(--s1); gap: var(--s3); }
+  .heroGrid { padding-block: var(--s2) var(--s1); gap: var(--s3); }
   .sub { margin-top: 12px; font-size: 14px; }
   .cta { margin-top: var(--s2); }
   .trust { margin-top: 12px; }
-  .impactIn { padding: var(--s1) 0 var(--s5); }
+  .impactIn { padding-block: var(--s1) var(--s5); }
   .impactLab { margin-bottom: 12px; }
 }

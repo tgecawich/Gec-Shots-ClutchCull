@@ -140,6 +140,10 @@ footer { border-top: 1px solid var(--border); padding: 36px 0; color: var(--mute
 .control select, .control input[type=range] { width: 100%; }
 .control select { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px; font-family: inherit; }
 .control input[type=range] { accent-color: var(--accent); }
+/* The two ends of a slider, named. Pulled up under the track (the .control gap
+   is 8px) so the words read as the scale of that slider, not as a caption. */
+.range-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: -3px;
+  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .dropzone { border: 2px dashed rgba(255,138,42,0.45); border-radius: 12px; padding: 48px 24px; text-align: center;
   cursor: pointer; transition: border-color .18s ease, background .18s ease; background: rgba(255,255,255,0.02); }
 .dropzone:hover, .dropzone.over { border-color: var(--accent); background: rgba(255,138,42,0.06); }
