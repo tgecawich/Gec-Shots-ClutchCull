@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Inter, JetBrains_Mono, Manrope, Space_Grotesk } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 // Three roles, like a real tool:
 //  - Archivo: headlines. Slightly condensed, editorial/athletic, has actual character.
@@ -22,13 +23,29 @@ const soft = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700", 
 const figures = Space_Grotesk({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-figures" });
 
 // SEO: real title/description/OG so searching "ClutchCull" surfaces the site.
-// Use the real deployed domain, clutchcull.app does not resolve, which broke
-// Open Graph link previews when the site was shared on social.
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://gec-shots-clutch-cull.vercel.app";
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "ClutchCull, Shoot the Moment. Skip the Culling.",
+  // The title is the strongest thing a page tells a search engine about itself,
+  // and the old one was the brand plus the slogan: nothing in it said what the
+  // product is. This names the thing people actually search for. The slogan
+  // still leads the link-preview titles below, where it is read by people.
+  title: {
+    default: "ClutchCull: Free Photo Culling for Sports Photographers",
+    template: "%s | ClutchCull",
+  },
+  // Stated outright rather than left to the default, so a stray noindex cannot
+  // creep in unnoticed. /classic overrides this for itself.
+  robots: { index: true, follow: true },
+  // Google Search Console ownership check, rendered as
+  // <meta name="google-site-verification">. The code is not a secret: it is
+  // public in the page source by design, which is why it can live here instead
+  // of needing a Vercel setting. It must STAY on the page after verifying;
+  // Google re-checks it, and removing it drops the site from Search Console.
+  // The env var only exists so a different Google account could take over
+  // without a code change.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || "BdTO2_mjmFOEs7GRIzPnEnDvI1i_Naa2IErgxKV4neI",
+  },
   description:
     "ClutchCull culls a full photo shoot in minutes. AI subject detection cuts blurry frames and duplicates and ranks your sharpest keepers, sports, portraits, or events. Free, no sign-up, by Gec Shots.",
   keywords: [

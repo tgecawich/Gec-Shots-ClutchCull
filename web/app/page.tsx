@@ -1,5 +1,29 @@
+import type { Metadata } from "next";
 import { getImpact, shots, lowShots, APP_URL, RECENT_WINDOW_DAYS } from "@/lib/impact";
+import { SITE_URL } from "@/lib/site";
 import s from "./home.module.css";
+
+// Canonical: the one address this page should be indexed under, so the same
+// content reached with a query string or a trailing slash is not split into
+// several weaker entries.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+// Structured data. It tells a search engine in its own vocabulary that this is
+// a free piece of software and who makes it, instead of leaving it to infer
+// that from the copy. No rating or review counts: there are none to report, and
+// inventing them is both dishonest and a way to get the page penalised.
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "ClutchCull",
+  url: SITE_URL,
+  applicationCategory: "MultimediaApplication",
+  operatingSystem: "Web",
+  description:
+    "Free photo culling for sports photographers. Finds the athlete in each frame, cuts blurry frames and duplicate bursts, and ranks the keepers.",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  creator: { "@type": "Organization", name: "Gec Shots", sameAs: ["https://www.instagram.com/gec.shots/"] },
+};
 
 // Shown only if the sheet fetch fails, so the page never renders an empty
 // dashboard. Deliberately vague rather than a stale hardcoded number: a wrong
@@ -37,6 +61,7 @@ export default async function Home() {
 
   return (
     <div className={s.page}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }} />
       <nav className={s.nav}>
         <div className={`${s.wrap} ${s.navIn}`}>
           <a className={s.brand} href="/">
@@ -237,7 +262,7 @@ export default async function Home() {
 
       <footer className={s.footer}>
         <div className={`${s.wrap} ${s.footerIn}`}>
-          <span>ClutchCull · Built by @gec.shots</span>
+          <span>ClutchCull · Built by <a href="https://www.instagram.com/gec.shots/" rel="me noopener">@gec.shots</a></span>
           <span>
             <a href="/classic">Original design</a> &nbsp;·&nbsp; © 2026
           </span>

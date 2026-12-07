@@ -5,9 +5,11 @@ import type { Metadata } from "next";
 import { getImpact, shots, APP_URL, RECENT_WINDOW_DAYS } from "@/lib/impact";
 
 export const metadata: Metadata = {
-  title: "ClutchCull, original design",
+  // `absolute` so the site-wide "%s | ClutchCull" template is not appended.
+  title: { absolute: "ClutchCull, original design" },
   // Preserved for reference; it should not compete with / in search results.
   robots: { index: false, follow: true },
+  alternates: { canonical: "/" },
 };
 
 const features = [
