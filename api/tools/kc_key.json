@@ -1,0 +1,608 @@
+{
+ "version": 1,
+ "seed": 20261222,
+ "per_shoot": 10,
+ "engine_ranker": "v2",
+ "pairs": {
+  "p01": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3191.jpg",
+   "b_file": "D91A3189.jpg",
+   "a_id": "f001",
+   "b_id": "f002",
+   "his_pick": "b",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 6,
+    "b": 13,
+    "of": 86
+   },
+   "his_gap": 6.666
+  },
+  "p02": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3192.jpg",
+   "b_file": "D91A3134.jpg",
+   "a_id": "f003",
+   "b_id": "f004",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 4,
+    "b": 65,
+    "of": 86
+   },
+   "his_gap": 7.355
+  },
+  "p03": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3174.jpg",
+   "b_file": "D91A3172.jpg",
+   "a_id": "f005",
+   "b_id": "f006",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 38,
+    "b": 21,
+    "of": 86
+   },
+   "his_gap": 9.658
+  },
+  "p04": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3136.jpg",
+   "b_file": "D91A3133.jpg",
+   "a_id": "f007",
+   "b_id": "f008",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 49,
+    "b": 46,
+    "of": 86
+   },
+   "his_gap": 0.854
+  },
+  "p05": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3168.jpg",
+   "b_file": "D91A3167.jpg",
+   "a_id": "f009",
+   "b_id": "f010",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 24,
+    "b": 48,
+    "of": 86
+   },
+   "his_gap": 2.814
+  },
+  "p06": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3181.jpg",
+   "b_file": "D91A3184.jpg",
+   "a_id": "f011",
+   "b_id": "f012",
+   "his_pick": "b",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 7,
+    "b": 19,
+    "of": 86
+   },
+   "his_gap": 5.291
+  },
+  "p07": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3175.jpg",
+   "b_file": "D91A3132.jpg",
+   "a_id": "f013",
+   "b_id": "f014",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 10,
+    "b": 51,
+    "of": 86
+   },
+   "his_gap": 13.314
+  },
+  "p08": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3211.jpg",
+   "b_file": "D91A3213.jpg",
+   "a_id": "f015",
+   "b_id": "f016",
+   "his_pick": "a",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 41,
+    "b": 8,
+    "of": 86
+   },
+   "his_gap": 4.776
+  },
+  "p09": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3139.jpg",
+   "b_file": "D91A3137.jpg",
+   "a_id": "f017",
+   "b_id": "f018",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 58,
+    "b": 63,
+    "of": 86
+   },
+   "his_gap": 5.536
+  },
+  "p10": {
+   "shoot": "baseball-1",
+   "a_file": "D91A3183.jpg",
+   "b_file": "D91A3182.jpg",
+   "a_id": "f019",
+   "b_id": "f020",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 12,
+    "b": 25,
+    "of": 86
+   },
+   "his_gap": 0.663
+  },
+  "p11": {
+   "shoot": "soccer",
+   "a_file": "D91A9319.jpg",
+   "b_file": "D91A8630.jpg",
+   "a_id": "f021",
+   "b_id": "f022",
+   "his_pick": "b",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 47,
+    "b": 83,
+    "of": 139
+   },
+   "his_gap": 3.697
+  },
+  "p12": {
+   "shoot": "soccer",
+   "a_file": "D91A9125.jpg",
+   "b_file": "D91A9000.jpg",
+   "a_id": "f023",
+   "b_id": "f024",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 68,
+    "b": 60,
+    "of": 139
+   },
+   "his_gap": 12.163
+  },
+  "p13": {
+   "shoot": "soccer",
+   "a_file": "D91A8797.jpg",
+   "b_file": "D91A9243.jpg",
+   "a_id": "f025",
+   "b_id": "f026",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 111,
+    "b": 38,
+    "of": 139
+   },
+   "his_gap": 17.784
+  },
+  "p14": {
+   "shoot": "soccer",
+   "a_file": "D91A9075.jpg",
+   "b_file": "D91A9222.jpg",
+   "a_id": "f027",
+   "b_id": "f028",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 98,
+    "b": 12,
+    "of": 139
+   },
+   "his_gap": 3.511
+  },
+  "p15": {
+   "shoot": "soccer",
+   "a_file": "D91A9167.jpg",
+   "b_file": "D91A8870.jpg",
+   "a_id": "f029",
+   "b_id": "f030",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 107,
+    "b": 26,
+    "of": 139
+   },
+   "his_gap": 15.702
+  },
+  "p16": {
+   "shoot": "soccer",
+   "a_file": "D91A8846.jpg",
+   "b_file": "D91A9158.jpg",
+   "a_id": "f031",
+   "b_id": "f032",
+   "his_pick": "a",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 112,
+    "b": 49,
+    "of": 139
+   },
+   "his_gap": 5.178
+  },
+  "p17": {
+   "shoot": "soccer",
+   "a_file": "D91A8755.jpg",
+   "b_file": "D91A9199.jpg",
+   "a_id": "f033",
+   "b_id": "f034",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 91,
+    "b": 8,
+    "of": 139
+   },
+   "his_gap": 3.961
+  },
+  "p18": {
+   "shoot": "soccer",
+   "a_file": "D91A9394.jpg",
+   "b_file": "D91A8668.jpg",
+   "a_id": "f035",
+   "b_id": "f036",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 95,
+    "b": 35,
+    "of": 139
+   },
+   "his_gap": 11.072
+  },
+  "p19": {
+   "shoot": "soccer",
+   "a_file": "D91A9350.jpg",
+   "b_file": "D91A9341.jpg",
+   "a_id": "f037",
+   "b_id": "f038",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 133,
+    "b": 3,
+    "of": 139
+   },
+   "his_gap": 14.791
+  },
+  "p20": {
+   "shoot": "soccer",
+   "a_file": "D91A8916.jpg",
+   "b_file": "D91A8785.jpg",
+   "a_id": "f039",
+   "b_id": "f040",
+   "his_pick": "a",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 105,
+    "b": 96,
+    "of": 139
+   },
+   "his_gap": 11.186
+  },
+  "p21": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2750.jpg",
+   "b_file": "D91A2751.jpg",
+   "a_id": "f041",
+   "b_id": "f042",
+   "his_pick": "a",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 48,
+    "b": 14,
+    "of": 140
+   },
+   "his_gap": 6.19
+  },
+  "p22": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2897.jpg",
+   "b_file": "D91A2828.jpg",
+   "a_id": "f043",
+   "b_id": "f044",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 68,
+    "b": 18,
+    "of": 140
+   },
+   "his_gap": 12.732
+  },
+  "p23": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2540.jpg",
+   "b_file": "D91A2528.jpg",
+   "a_id": "f045",
+   "b_id": "f046",
+   "his_pick": "a",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 106,
+    "b": 98,
+    "of": 140
+   },
+   "his_gap": 9.14
+  },
+  "p24": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2569.jpg",
+   "b_file": "D91A2571.jpg",
+   "a_id": "f047",
+   "b_id": "f048",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 44,
+    "b": 47,
+    "of": 140
+   },
+   "his_gap": 9.707
+  },
+  "p25": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2567.jpg",
+   "b_file": "D91A2624.jpg",
+   "a_id": "f049",
+   "b_id": "f050",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 30,
+    "b": 1,
+    "of": 140
+   },
+   "his_gap": 4.089
+  },
+  "p26": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2674.jpg",
+   "b_file": "D91A2680.jpg",
+   "a_id": "f051",
+   "b_id": "f052",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 138,
+    "b": 119,
+    "of": 140
+   },
+   "his_gap": 19.673
+  },
+  "p27": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2483.jpg",
+   "b_file": "D91A2482.jpg",
+   "a_id": "f053",
+   "b_id": "f054",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 137,
+    "b": 124,
+    "of": 140
+   },
+   "his_gap": 17.791
+  },
+  "p28": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2573.jpg",
+   "b_file": "D91A2578.jpg",
+   "a_id": "f055",
+   "b_id": "f056",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 25,
+    "b": 50,
+    "of": 140
+   },
+   "his_gap": 22.631
+  },
+  "p29": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2754.jpg",
+   "b_file": "D91A2760.jpg",
+   "a_id": "f057",
+   "b_id": "f058",
+   "his_pick": "b",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 28,
+    "b": 32,
+    "of": 140
+   },
+   "his_gap": 12.773
+  },
+  "p30": {
+   "shoot": "baseball-2",
+   "a_file": "D91A2545.jpg",
+   "b_file": "D91A2536.jpg",
+   "a_id": "f059",
+   "b_id": "f060",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 86,
+    "b": 115,
+    "of": 140
+   },
+   "his_gap": 12.907
+  },
+  "p31": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5651.jpg",
+   "b_file": "D91A5801.jpg",
+   "a_id": "f061",
+   "b_id": "f062",
+   "his_pick": "b",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 45,
+    "b": 53,
+    "of": 140
+   },
+   "his_gap": 7.004
+  },
+  "p32": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5834.jpg",
+   "b_file": "D91A5873.jpg",
+   "a_id": "f063",
+   "b_id": "f064",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 70,
+    "b": 72,
+    "of": 140
+   },
+   "his_gap": 6.583
+  },
+  "p33": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5757.jpg",
+   "b_file": "D91A5593.jpg",
+   "a_id": "f065",
+   "b_id": "f066",
+   "his_pick": "a",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 114,
+    "b": 79,
+    "of": 140
+   },
+   "his_gap": 9.076
+  },
+  "p34": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5335.jpg",
+   "b_file": "D91A5486.jpg",
+   "a_id": "f067",
+   "b_id": "f068",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 26,
+    "b": 99,
+    "of": 140
+   },
+   "his_gap": 20.288
+  },
+  "p35": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5473.jpg",
+   "b_file": "D91A5333.jpg",
+   "a_id": "f069",
+   "b_id": "f070",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 111,
+    "b": 19,
+    "of": 140
+   },
+   "his_gap": 7.207
+  },
+  "p36": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5931.jpg",
+   "b_file": "D91A5938.jpg",
+   "a_id": "f071",
+   "b_id": "f072",
+   "his_pick": "a",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 92,
+    "b": 86,
+    "of": 140
+   },
+   "his_gap": 20.395
+  },
+  "p37": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5424.jpg",
+   "b_file": "D91A5652.jpg",
+   "a_id": "f073",
+   "b_id": "f074",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 108,
+    "b": 42,
+    "of": 140
+   },
+   "his_gap": 14.629
+  },
+  "p38": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5858.jpg",
+   "b_file": "D91A5568.jpg",
+   "a_id": "f075",
+   "b_id": "f076",
+   "his_pick": "b",
+   "engine_pick": "b",
+   "engine_rank": {
+    "a": 119,
+    "b": 96,
+    "of": 140
+   },
+   "his_gap": 7.696
+  },
+  "p39": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5558.jpg",
+   "b_file": "D91A5567.jpg",
+   "a_id": "f077",
+   "b_id": "f078",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 6,
+    "b": 106,
+    "of": 140
+   },
+   "his_gap": 12.734
+  },
+  "p40": {
+   "shoot": "baseball-3",
+   "a_file": "D91A5926.jpg",
+   "b_file": "D91A5920.jpg",
+   "a_id": "f079",
+   "b_id": "f080",
+   "his_pick": "a",
+   "engine_pick": "a",
+   "engine_rank": {
+    "a": 38,
+    "b": 52,
+    "of": 140
+   },
+   "his_gap": 25.067
+  }
+ }
+}

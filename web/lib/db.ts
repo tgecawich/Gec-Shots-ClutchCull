@@ -106,6 +106,29 @@ export async function ensureSchema(): Promise<void> {
         )`;
       await sql`CREATE INDEX IF NOT EXISTS decisions_cull_idx ON decisions (cull_id)`;
       await sql`CREATE INDEX IF NOT EXISTS decisions_verdict_idx ON decisions (verdict)`;
+      // Keep-or-cut experiment: one row per answer. Nothing here identifies a
+      // person. session_id is a random id made in the browser and exists only
+      // so one participant's answers can be grouped (to measure whether they
+      // agree with THEMSELVES on a repeated pair) and so a refresh cannot
+      // record the same trial twice, which the UNIQUE constraint enforces.
+      // No IP address, no user agent, no free text.
+      await sql`
+        CREATE TABLE IF NOT EXISTS votes (
+          id          BIGSERIAL PRIMARY KEY,
+          ts          TIMESTAMPTZ NOT NULL DEFAULT now(),
+          session_id  TEXT     NOT NULL,
+          trial       SMALLINT NOT NULL,
+          pair_id     TEXT     NOT NULL,
+          left_id     TEXT     NOT NULL,
+          choice      TEXT     NOT NULL,
+          is_repeat   BOOLEAN  NOT NULL DEFAULT false,
+          rt_ms       INTEGER,
+          role        TEXT,
+          device      TEXT,
+          pool_version SMALLINT NOT NULL DEFAULT 1,
+          UNIQUE (session_id, trial)
+        )`;
+      await sql`CREATE INDEX IF NOT EXISTS votes_pair_idx ON votes (pair_id)`;
     })().catch((e) => {
       _init = null; // let a later request retry rather than wedging forever
       throw e;
@@ -211,4 +234,68 @@ export async function getTotals(recentDays: number): Promise<Totals | null> {
         WHERE ts >= now() - ${recentDays} * INTERVAL '1 day'), 0)::int AS "recentPhotos"`
     .catch((err) => { tripBreaker(); throw err; });
   return t ?? null;
+}
+
+// ── keep-or-cut experiment ──────────────────────────────────────────────────
+
+export type VoteRow = {
+  session_id: string; trial: number; pair_id: string; left_id: string;
+  choice: string; is_repeat: boolean; rt_ms: number | null;
+  role: string | null; device: string | null; pool_version: number;
+};
+
+/**
+ * Is the experiment actually able to record right now?
+ *
+ * The voting page asks this before it lets anyone start. Usage tracking is
+ * allowed to fail silently, because a lost page-view costs nothing. A vote is
+ * different: a participant who spends two minutes answering into a database
+ * that is not there has been wasted, and the study would never know. So this
+ * checks the real thing (the table exists and the server answers) rather than
+ * only whether a connection string is set.
+ */
+export async function votesReady(): Promise<boolean> {
+  const sql = client();
+  if (!sql || breakerOpen()) return false;
+  try {
+    await ensureSchema();
+    await sql`SELECT 1 FROM votes LIMIT 1`;
+    return true;
+  } catch {
+    tripBreaker();
+    return false;
+  }
+}
+
+/**
+ * Record one answer. Returns false if it was a duplicate of a trial already
+ * stored for that session (a refresh or a retried request), which is not an
+ * error: the first answer stands, so nobody can change a vote by resending it.
+ */
+export async function insertVote(v: VoteRow): Promise<boolean> {
+  const sql = client();
+  if (!sql) throw new Error("database not configured");
+  try {
+    await ensureSchema();
+    const rows = await sql`
+      INSERT INTO votes (session_id, trial, pair_id, left_id, choice, is_repeat, rt_ms, role, device, pool_version)
+      VALUES (${v.session_id}, ${v.trial}, ${v.pair_id}, ${v.left_id}, ${v.choice}, ${v.is_repeat},
+              ${v.rt_ms}, ${v.role}, ${v.device}, ${v.pool_version})
+      ON CONFLICT (session_id, trial) DO NOTHING
+      RETURNING id`;
+    return rows.length > 0;
+  } catch (err) {
+    tripBreaker();
+    throw err;
+  }
+}
+
+/** Every vote, oldest first, for the analysis script. Server-side use only. */
+export async function allVotes(): Promise<Record<string, unknown>[]> {
+  const sql = client();
+  if (!sql) throw new Error("database not configured");
+  await ensureSchema();
+  return sql`
+    SELECT ts, session_id, trial, pair_id, left_id, choice, is_repeat, rt_ms, role, device, pool_version
+    FROM votes ORDER BY ts, id`;
 }

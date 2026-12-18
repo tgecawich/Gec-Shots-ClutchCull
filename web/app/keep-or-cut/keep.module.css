@@ -1,0 +1,147 @@
+/*
+ * Keep or cut. Same palette and type as the landing page (home.module.css), so
+ * it reads as part of ClutchCull, but deliberately quieter: on the voting
+ * screen the two photographs are the whole interface, and nothing else is
+ * allowed to compete with them.
+ */
+.page {
+  --bg: #000000;
+  --panel: #131317;
+  --text: #f4f4f5;
+  --muted: #9a9aa6;
+  --line: rgba(255, 255, 255, 0.1);
+  --violet: #8a4dff;
+  --pink: #ff4d8d;
+  --orange: #ff9231;
+  --grad: linear-gradient(135deg, #8a4dff 0%, #ff4d8d 55%, #ff9231 100%);
+
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  font-family: var(--font-soft), system-ui, sans-serif;
+  line-height: 1.6; -webkit-font-smoothing: antialiased;
+}
+
+.top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; flex: none;
+}
+.brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); }
+.mark {
+  width: 26px; height: 26px; border-radius: 7px; background: var(--grad);
+  display: grid; place-items: center; color: #fff;
+  font-family: var(--font-display), sans-serif; font-weight: 800; font-size: 14px;
+}
+.brandName { font-family: var(--font-display), sans-serif; font-weight: 800; font-size: 15px; letter-spacing: -0.01em; }
+.count { font-family: var(--font-figures), monospace; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 3px; background: var(--panel); flex: none; }
+.fill { height: 100%; background: var(--grad); transition: width 0.25s ease; }
+.notice {
+  flex: none; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #1a0e02; background: var(--orange); padding: 6px 20px;
+}
+
+/* ── intro / done ─────────────────────────────────────────────────────── */
+.center { flex: 1; display: grid; place-items: center; padding: 20px; }
+.card { width: 100%; max-width: 560px; padding-block: 12px 40px; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 9px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--pink);
+}
+.eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--pink); flex: none; }
+.h1 {
+  font-family: var(--font-display), sans-serif; font-weight: 800; font-size: clamp(44px, 11vw, 68px);
+  letter-spacing: -0.035em; line-height: 1; margin: 14px 0 0;
+}
+.grad {
+  background: linear-gradient(96deg, #8a4dff 2%, #ff4d8d 46%, #ff9231 92%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lead { font-size: 17px; color: var(--text); margin: 22px 0 0; }
+.body { font-size: 15px; color: #b9b9c2; margin: 12px 0 0; }
+.muted { color: var(--muted); }
+.q { margin-top: 28px; font-size: 14px; font-weight: 700; }
+.q span { font-weight: 500; color: var(--muted); margin-left: 6px; font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip {
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer;
+  padding: 10px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.chip:hover { border-color: rgba(255, 255, 255, 0.28); }
+.chipOn { border-color: var(--orange); background: rgba(255, 146, 49, 0.14); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 26px;
+  font: inherit; font-weight: 700; font-size: 15px; letter-spacing: 0.02em; color: #fff;
+  padding: 15px 28px; border: 0; border-radius: 8px; background: var(--grad); cursor: pointer;
+  text-decoration: none; transition: filter 0.16s ease;
+}
+.btn:hover { filter: brightness(1.08); }
+.btnGhost { background: none; border: 1px solid rgba(255, 255, 255, 0.22); }
+.btnGhost:hover { background: rgba(255, 255, 255, 0.05); filter: none; }
+.fine { font-size: 12.5px; color: var(--muted); margin: 18px 0 0; max-width: 52ch; }
+.state { margin: 26px 0 0; font-size: 16px; font-weight: 700; color: var(--orange); }
+
+.stats { display: grid; gap: 10px; margin-top: 26px; }
+.stat {
+  display: flex; align-items: center; gap: 16px; padding: 14px 18px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+}
+.n {
+  font-family: var(--font-figures), monospace; font-weight: 700; font-size: 34px; line-height: 1;
+  color: var(--orange); min-width: 108px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.n small { font-size: 14px; font-weight: 600; color: var(--muted); }
+.l { font-size: 14px; color: #c9c9d2; line-height: 1.4; }
+.saved { margin: 16px 0 0; font-size: 13px; font-weight: 600; color: #7fe0b0; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ── the voting screen ────────────────────────────────────────────────── */
+.run { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 14px 20px 20px; min-height: 0; }
+.prompt {
+  font-family: var(--font-display), sans-serif; font-weight: 800; font-size: clamp(20px, 4.6vw, 26px);
+  letter-spacing: -0.02em; margin: 0 0 14px; text-align: center;
+}
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+/* The pair is sized from the HEIGHT available, not the width, so both photos
+   are always fully on screen with no scrolling: a choice made between one
+   visible photo and one half-hidden photo is not a fair choice. 220px is the
+   header, prompt and hint around the pair, plus the practice banner. Two 2:3
+   portraits side by side are 4/3 as wide as they are tall; two 3:2 landscapes
+   are 3x as wide.
+   Each rule is written twice: dvh is the height that is actually visible on a
+   phone once the browser's own bars are counted, and vh is the fallback for
+   browsers that do not know dvh. With vh alone the pair is sized to a screen
+   taller than the one the person can see. */
+.port { max-width: min(100%, calc((100vh - 220px) * 4 / 3 + 10px)); max-width: min(100%, calc((100dvh - 220px) * 4 / 3 + 10px)); }
+.land { max-width: min(100%, calc((100vh - 220px) * 3 + 10px)); max-width: min(100%, calc((100dvh - 220px) * 3 + 10px)); }
+.port .choice { aspect-ratio: 2 / 3; }
+.land .choice { aspect-ratio: 3 / 2; }
+.choice {
+  position: relative; display: block; width: 100%; padding: 0; cursor: pointer;
+  background: var(--panel); border: 0; border-radius: 10px; overflow: hidden;
+  outline: 3px solid transparent; outline-offset: -3px;
+  transition: outline-color 0.12s ease, opacity 0.15s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.choice img { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; }
+.choice:disabled { cursor: default; }
+.choice:focus-visible { outline-color: var(--violet); }
+@media (hover: hover) {
+  .choice:not(:disabled):hover { outline-color: rgba(255, 255, 255, 0.5); }
+}
+.chosen { outline-color: var(--orange); }
+.dim { opacity: 0.35; }
+.hint { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+/* The arrow-key tip is noise on a device with no keyboard. */
+@media (hover: none) { .kbd { display: none; } }
+
+@media (max-width: 700px) {
+  /* Two landscape frames side by side on a phone would each be 160px wide.
+     Stacked, each one gets the full width, and both still fit on screen. */
+  .land { grid-template-columns: 1fr; max-width: min(100%, calc((100vh - 230px) * 3 / 4)); max-width: min(100%, calc((100dvh - 230px) * 3 / 4)); }
+  .hint { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill, .choice, .chip, .btn { transition: none; }
+}
