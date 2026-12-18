@@ -52,8 +52,8 @@ export async function getImpact(): Promise<Impact | null> {
   // never leave the server. Falls back to the sheet while unconfigured, so this
   // is safe to deploy before the database exists.
   try {
-    const { dbEnabled, getTotals } = await import("./db");
-    if (dbEnabled()) {
+    const { usageDbEnabled, getTotals } = await import("./db");
+    if (usageDbEnabled()) {
       const t = await getTotals(RECENT_WINDOW_DAYS);
       if (t && t.photos > 0) {
         return {

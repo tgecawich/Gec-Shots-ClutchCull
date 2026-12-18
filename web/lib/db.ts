@@ -39,6 +39,17 @@ export function dbEnabled(): boolean {
   return Boolean(process.env.DATABASE_URL) && !breakerOpen();
 }
 
+// Usage counting has its own switch, separate from "a database exists".
+// The database was first connected for the keep-or-cut votes, while the app
+// still logs usage to the old form. Without this, /api/track would accept a
+// hand-made request the moment DATABASE_URL was set, and one stray event with
+// photos > 0 would flip the homepage counter from the real log to a nearly
+// empty table. The counter moves only when the app itself has been switched
+// over (NEXT_PUBLIC_TRACK_DB=1), which is the same flag lib/tracking.ts reads.
+export function usageDbEnabled(): boolean {
+  return dbEnabled() && process.env.NEXT_PUBLIC_TRACK_DB === "1";
+}
+
 function client() {
   if (!process.env.DATABASE_URL) return null;
   if (!_sql) {

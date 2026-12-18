@@ -15,7 +15,7 @@
 // Returns 204 on success and never leaks database errors to the caller.
 
 import { NextRequest, NextResponse } from "next/server";
-import { dbEnabled, insertEvent, insertDecisions, type DecisionRow } from "@/lib/db";
+import { usageDbEnabled, insertEvent, insertDecisions, type DecisionRow } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,7 +58,7 @@ const clamp = (v: unknown, lo: number, hi: number): number => {
 export async function POST(req: NextRequest) {
   // Accept and discard while unconfigured, so the client can switch over
   // before the database exists without logging errors at every visitor.
-  if (!dbEnabled()) return new NextResponse(null, { status: 204 });
+  if (!usageDbEnabled()) return new NextResponse(null, { status: 204 });
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
   if (limited(ip)) return new NextResponse(null, { status: 429 });
