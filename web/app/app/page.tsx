@@ -8,6 +8,13 @@ import { makeCanvas, CANVAS_RATIOS } from "@/lib/canvas";
 import { downloadZip, downloadZipBatched, triggerDownload } from "@/lib/zip";
 import { makeCullReport } from "@/lib/report";
 import { trackSessionStart, trackPhotos, trackCanvas, trackExport, trackEmail, trackDecisions } from "@/lib/tracking";
+import Albums from "./Albums";
+
+// Player albums ships dark. The tab, and the #albums link, only exist when
+// NEXT_PUBLIC_ALBUMS=1, so the code can be deployed and tried on real shoots
+// before every visitor is shown a tool whose number reader is still being
+// improved.
+const ALBUMS_ON = process.env.NEXT_PUBLIC_ALBUMS === "1";
 
 const PRESETS = ["Sports Action", "Portraits", "Events", "Balanced"];
 
@@ -23,6 +30,7 @@ const ICON: Record<string, React.ReactNode> = {
   balanced: <><path d="M12 4v16M5 9l7-5 7 5" /><path d="M5 9l-2 6h4zM19 9l-2 6h4z" /></>,
   cull: <><path d="M3 7h18M3 12h18M3 17h18" /><circle cx="7" cy="7" r="1.6" /><circle cx="14" cy="12" r="1.6" /><circle cx="10" cy="17" r="1.6" /></>,
   canvas: <><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><path d="M10 5.5h4" /></>,
+  albums: <path d="M8 3 3 6l2 4 2-1v11h10V9l2 1 2-4-5-3c-.6 1.4-2 2-4 2s-3.4-.6-4-2z" />,
   upload: <><path d="M12 16V4M7 9l5-5 5 5" /><path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4" /></>,
   download: <><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 20h16" /></>,
   check: <path d="M4 12l5 5L20 7" />,
@@ -80,7 +88,7 @@ export default function AppPage() {
   const [dragOver, setDragOver] = useState(false);
   const [dragOverC, setDragOverC] = useState(false);
   const [settings, setSettings] = useState<CullSettings>({ preset: "Balanced", top_n: 35, blur: 40, dupes: 2 });
-  const [mode, setMode] = useState<"cull" | "canvas">("cull");
+  const [mode, setMode] = useState<"cull" | "canvas" | "albums">("cull");
   const [ratio, setRatio] = useState("3:4");
   const [padding, setPadding] = useState(20);
   const [canvases, setCanvases] = useState<{ name: string; url: string; blob: Blob }[]>([]);
@@ -115,6 +123,7 @@ export default function AppPage() {
   useEffect(() => {
     const fromHash = () => {
       if (window.location.hash === "#canvas") setMode("canvas");
+      else if (window.location.hash === "#albums" && ALBUMS_ON) setMode("albums");
       else if (window.location.hash === "#cull") setMode("cull");
     };
     fromHash();
@@ -128,7 +137,7 @@ export default function AppPage() {
   const modeSynced = useRef(false);
   useEffect(() => {
     if (!modeSynced.current) { modeSynced.current = true; return; }
-    const url = window.location.pathname + window.location.search + (mode === "canvas" ? "#canvas" : "");
+    const url = window.location.pathname + window.location.search + (mode === "canvas" ? "#canvas" : mode === "albums" ? "#albums" : "");
     window.history.replaceState(null, "", url);
   }, [mode]);
 
@@ -475,6 +484,7 @@ export default function AppPage() {
         <div className="mode-tabs">
           <button className={mode === "cull" ? "active" : ""} onClick={() => setMode("cull")}><Icon n="cull" />Cull photos</button>
           <button className={mode === "canvas" ? "active" : ""} onClick={() => setMode("canvas")}><Icon n="canvas" />Instagram canvas</button>
+          {ALBUMS_ON && <button className={mode === "albums" ? "active" : ""} onClick={() => setMode("albums")}><Icon n="albums" />Player albums</button>}
         </div>
       </div>
 
@@ -805,6 +815,8 @@ export default function AppPage() {
               </section>
             )}
           </>
+        ) : mode === "albums" ? (
+          <Albums />
         ) : (
           <>
             <h1 className="app-h1">Make Instagram canvas posts</h1>

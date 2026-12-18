@@ -498,3 +498,57 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .more-menu button { display: flex; align-items: center; gap: 9px; }
 .app-back { display: inline-flex; align-items: center; gap: 6px; }
 .linkish { display: inline-flex; align-items: center; gap: 5px; }
+
+/* -- Player albums -------------------------------------------------------- */
+.alb-roster { max-width: 640px; margin-bottom: 20px; }
+.alb-roster label { display: block; font-weight: 600; margin-bottom: 10px; }
+.alb-roster input[type="text"] { width: 100%; padding: 13px 14px; font: inherit; font-size: 1.05rem; font-weight: 600;
+  font-family: var(--font-mono), ui-monospace, monospace; color: var(--text); background: var(--panel);
+  border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.alb-roster input[type="text"]:focus { outline: none; border-color: var(--accent); }
+.alb-hint { color: var(--muted); font-size: 0.88rem; line-height: 1.55; margin-top: 12px; }
+.alb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.alb-chip { min-width: 40px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border-strong);
+  background: var(--panel-2); color: var(--text); font: inherit; font-weight: 700; font-size: 0.95rem;
+  font-family: var(--font-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; text-align: center; cursor: pointer; }
+.alb-chip.static { cursor: default; }
+button.alb-chip:hover { border-color: var(--accent); }
+.alb-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.alb-check { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 0.9rem; cursor: pointer; }
+.alb-check input { accent-color: var(--accent); width: 15px; height: 15px; }
+.alb-note { color: var(--muted); font-size: 0.92rem; margin: 14px 0 6px; max-width: 76ch; }
+.alb-empty { color: var(--muted); font-size: 0.92rem; margin: 22px 0 0; }
+.alb-group { margin-top: 28px; }
+.alb-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.alb-head h3 { font-size: 1.1rem; font-weight: 700; margin: 0; }
+.alb-head > span:last-child { color: var(--muted); font-size: 0.9rem; }
+.alb-num { flex: none; min-width: 38px; height: 38px; padding: 0 8px; display: grid; place-items: center; border-radius: 8px;
+  background: var(--grad-compact); color: #fff; font-weight: 800; font-size: 1.05rem;
+  font-family: var(--font-mono), ui-monospace, monospace; }
+.alb-num.muted { background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+.alb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.alb-tile { position: relative; display: block; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden;
+  background: var(--panel); aspect-ratio: 1; cursor: pointer; outline: 3px solid transparent; outline-offset: -3px;
+  transition: outline-color .12s ease; }
+/* contain, not cover: the whole photo has to be visible to tell who it is of,
+   and a square crop of a tall frame cuts off exactly the head or the number. */
+.alb-tile img { width: 100%; height: 100%; object-fit: contain; display: block; background: #0b0b0e; }
+.alb-tile:hover { outline-color: rgba(255, 255, 255, 0.35); }
+.alb-tile.on { outline-color: var(--accent); }
+.alb-tile.on::after { content: ""; position: absolute; inset: 0; background: rgba(255, 146, 49, 0.16); pointer-events: none; }
+.alb-tile:focus-visible { outline-color: var(--purple); }
+.alb-noimg { display: grid; place-items: center; height: 100%; padding: 10px; color: var(--muted); font-size: 0.75rem; word-break: break-all; }
+.alb-tags { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 4px; }
+.alb-tags i { font-style: normal; padding: 2px 7px; border-radius: 5px; background: rgba(0, 0, 0, 0.78); color: #fff;
+  font-weight: 700; font-size: 0.8rem; font-family: var(--font-mono), ui-monospace, monospace; }
+.alb-tags i.q { background: var(--gold); color: #1a1205; }
+.alb-q { color: var(--gold); font-weight: 700; }
+.alb-bar { position: sticky; bottom: 14px; z-index: 30; margin-top: 26px; padding: 12px 16px; display: flex; align-items: center;
+  gap: 14px; flex-wrap: wrap; border: 1px solid var(--border-strong); border-radius: 12px;
+  background: rgba(19, 19, 23, 0.96); backdrop-filter: blur(14px); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6); }
+.alb-bar .alb-chips { margin-top: 0; flex: 1; min-width: 200px; }
+.alb-bar-count { font-weight: 700; white-space: nowrap; }
+@media (max-width: 620px) {
+  .alb-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .alb-bar { bottom: 8px; padding: 10px 12px; gap: 10px; }
+}

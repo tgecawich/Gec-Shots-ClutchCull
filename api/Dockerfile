@@ -19,6 +19,17 @@ RUN mkdir -p models && \
     curl -sL -o models/face_detection_yunet_2023mar.onnx \
       "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
 
+# Jersey-number reader for the Player albums tool: the PP-OCRv6 small text
+# finder (10MB) and text reader (21MB), Apache-2.0. They ship inside the
+# rapidocr wheel on PyPI, so they are taken from that pinned wheel rather than
+# from a second host, and checked against the hashes in its model registry.
+# Only the two files are kept; the package itself is not installed.
+RUN pip download --no-deps --no-cache-dir -d /tmp/rapidocr rapidocr==3.10.1 && \
+    python -c "import glob, zipfile; z = zipfile.ZipFile(glob.glob('/tmp/rapidocr/*.whl')[0]); [open('models/' + n, 'wb').write(z.read('rapidocr/models/' + n)) for n in ('PP-OCRv6_det_small.onnx', 'PP-OCRv6_rec_small.onnx')]" && \
+    echo "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f  models/PP-OCRv6_det_small.onnx" | sha256sum -c - && \
+    echo "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884  models/PP-OCRv6_rec_small.onnx" | sha256sum -c - && \
+    rm -rf /tmp/rapidocr
+
 COPY . ./
 
 # Listens on $PORT (Render) with a 7860 fallback (Hugging Face).

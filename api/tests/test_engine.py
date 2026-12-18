@@ -141,6 +141,110 @@ def test_roster_matching_precision():
     assert jersey.match_roster("99", []) == "99"                 # no roster = pass-through
 
 
+def test_only_the_main_player_is_read():
+    """A number on a small figure in the background is a true reading and still
+    the wrong album."""
+    big, near, far = (0, 0, 100, 200, 0.9), (0, 0, 80, 150, 0.9), (0, 0, 40, 80, 0.9)
+    assert jersey.subjects([far, big]) == [big]                  # background dropped
+    assert jersey.subjects([near, far, big]) == [big, near]      # a real second subject kept
+    assert jersey.subjects([]) == []
+    assert len(jersey.subjects([big] * 9)) == jersey.MAX_SUBJECTS
+
+
+def test_roster_parsing():
+    """The roster is typed by a person, so it arrives in every shape."""
+    assert jersey.parse_roster("2, 5 12 #17") == ["2", "5", "12", "17"]
+    assert jersey.parse_roster("07 7") == ["7"]                  # same shirt
+    assert jersey.parse_roster("0 00") == ["0", "00"]            # different shirts
+    assert jersey.parse_roster("123 4") == ["4"]                 # no three-digit guesses
+    assert jersey.parse_roster("5,5,5") == ["5"]                 # no duplicates
+    assert jersey.parse_roster("") == [] and jersey.parse_roster("abc") == []
+    assert len(jersey.parse_roster(" ".join(str(i) for i in range(100)))) == jersey.MAX_ROSTER
+
+
+def test_numbers_endpoint_refuses_an_empty_roster():
+    """With no roster every reading would pass through unchecked, which is the
+    one mode measured to put photos under the wrong player. The endpoint must
+    refuse it rather than quietly allow it."""
+    import main
+    from fastapi import HTTPException
+
+    for roster in ("", "abc", "123"):
+        try:
+            main.numbers_upload(files=[], roster=roster)
+        except HTTPException as e:
+            assert e.status_code == 400, e.status_code
+        else:
+            raise AssertionError(f"roster {roster!r} was accepted")
+
+
+def test_a_reading_counts_only_as_a_whole_number():
+    """The reader answers with whatever it sees: team names, sponsor words, a
+    numeral with a stripe beside it. Only a clean one- or two-digit answer is a
+    number; "8O" is not an 8 (measured: guessing from pieces filed a half-hidden
+    9 under 10)."""
+    assert jersey._as_number("10") == "10"
+    assert jersey._as_number("07") == "7"                        # same shirt
+    assert jersey._as_number("0") == "0" and jersey._as_number("00") == "00"
+    for junk in ("", "8O", "AVENGERS", "100", "1.", "#4"):
+        assert jersey._as_number(junk) is None, junk
+
+
+def test_sure_needs_confidence_or_agreement():
+    """Readings are (number, confidence, size the torso was shown at)."""
+    settle = jersey._settle
+    assert settle([]) is None
+    assert settle([("10", 0.99, 448)]) == ("10", True, 0.99)     # one very confident reading
+    assert settle([("10", 0.80, 448)]) == ("10", False, 0.80)    # one middling reading: likely
+    assert settle([("10", 0.80, 448), ("10", 0.70, 256)])[:2] == ("10", True)   # two sizes agree
+    assert settle([("10", 0.80, 448), ("10", 0.70, 448)])[:2] == ("10", False)  # same size twice is one vote
+    assert settle([("10", 0.90, 448), ("1", 0.90, 448)])[0] == "10"   # half of a 10 does not outvote it
+    assert settle([("8", 0.90, 448), ("9", 0.85, 256)]) is None  # two numbers level: no guess
+
+
+def test_reader_reads_a_plain_number_and_obeys_the_roster():
+    """End to end through the real text finder and reader, on the easiest case
+    there is. Skips where the models or onnxruntime are not installed."""
+    try:
+        import cv2
+        det, rec = jersey._models()
+    except Exception:
+        det = rec = None
+    if det is None or rec is None:
+        print("        (skipped: number-reading models not available)")
+        return
+    shirt = np.zeros((600, 420, 3), np.uint8)
+    shirt[:] = (40, 30, 150)                                     # a red jersey, BGR
+    cv2.putText(shirt, "23", (70, 360), cv2.FONT_HERSHEY_DUPLEX, 7.0, (255, 255, 255), 18, cv2.LINE_AA)
+    got = jersey._read_torso(det, rec, shirt, ["7", "23"])
+    assert got is not None and got[0] == "23" and got[1] is True, got
+    assert jersey._read_torso(det, rec, shirt, ["7"]) is None    # not on the roster: not filed
+    assert jersey._read_torso(det, rec, np.full((600, 420, 3), 90, np.uint8), ["7", "23"]) is None
+
+
+def test_numbers_endpoint_reports_what_it_was_unsure_of():
+    """The screen marks doubtful placements for checking, so the endpoint has to
+    say which they were: "unsure" is always a subset of "numbers"."""
+    import io
+    import main
+
+    class Upload:
+        def __init__(self, name):
+            self.filename, self.file = name, io.BytesIO(b"x")
+
+    canned = [{"number": "10", "sure": True, "confidence": 0.99},
+              {"number": "8", "sure": False, "confidence": 0.71}]
+    real = jersey.available, jersey.read_photo
+    jersey.available = lambda: True
+    jersey.read_photo = lambda path, roster, debug=False: canned
+    try:
+        out = main.numbers_upload(files=[Upload("a.jpg")], roster="8, 10")
+    finally:
+        jersey.available, jersey.read_photo = real
+    assert out["roster"] == ["8", "10"]
+    assert out["results"] == [{"filename": "a.jpg", "numbers": ["10", "8"], "unsure": ["8"]}], out
+
+
 def test_unreadable_files_are_counted_not_fatal():
     with tempfile.TemporaryDirectory() as td:
         d = Path(td)

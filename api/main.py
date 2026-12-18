@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import engine
+import jersey
 
 app = FastAPI(title="ClutchCull API", version="2.0.0")
 
@@ -86,12 +87,40 @@ class RankRequest(BaseModel):
 
 
 # --- endpoints -------------------------------------------------------------
+def _memory_mb() -> dict:
+    """This process's memory, so a deploy can be checked against the box's
+    512MB from outside. "peak" is the most it has ever held since it started;
+    Linux reports that in KB, macOS in bytes."""
+    import resource
+    import sys
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1e6 if sys.platform == "darwin" else 1024)
+    now = None
+    try:
+        with open("/proc/self/statm") as f:
+            now = int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1e6
+    except Exception:
+        pass
+    return {"peak_mb": round(peak), "now_mb": round(now) if now is not None else None}
+
+
+def _number_reading_installed() -> bool:
+    """Whether the Player albums reader could load, without loading it: the
+    models are only read into memory when someone uses the tool."""
+    import importlib.util
+
+    return (jersey.DET_PATH.exists() and jersey.REC_PATH.exists()
+            and importlib.util.find_spec("onnxruntime") is not None)
+
+
 @app.get("/health")
 def health():
     """Also reports the culling config so you can confirm person detection
     actually loaded on the deployed box (it's the memory-hungry part)."""
     return {
         "ok": True,
+        "memory": _memory_mb(),
+        "number_reading": _number_reading_installed(),
         "r2": _r2() is not None and bool(_bucket()),
         "presets": list(engine.SCORING_PRESETS),
         "person_detection": engine.person_detection_enabled() and engine._get_person_net() is not None,
@@ -192,6 +221,44 @@ def score_upload(files: list[UploadFile] = File(...)):
         if not paths:
             raise HTTPException(400, "No files uploaded")
         return {"metrics": engine.compute_metrics_batch(paths)}
+
+
+# Sync def for the same reason as /score-upload. The reading itself is
+# serialised inside jersey.py, so overlapping requests queue instead of
+# stacking their memory.
+@app.post("/numbers-upload")
+def numbers_upload(files: list[UploadFile] = File(...), roster: str = Form("")):
+    """Which roster numbers are visible in each photo.
+
+    The browser sends small copies, exactly as it does for culling, and keeps
+    the originals. Only numbers on the roster can come back: a reading the
+    roster cannot explain is dropped, so the failure is "left unsorted", not
+    "filed under the wrong player".
+
+    Per photo: "numbers" is every roster number read, and "unsure" is the part
+    of that list read only once and without high confidence. The screen files a
+    photo under all of them and marks the unsure ones to be checked.
+    """
+    wanted = jersey.parse_roster(roster)
+    if not wanted:
+        raise HTTPException(400, "Give at least one player number")
+    if not jersey.available():
+        raise HTTPException(503, "Number reading is not available on this server")
+    with tempfile.TemporaryDirectory() as tmp:
+        out = []
+        for i, f in enumerate(files):
+            # Index-prefixed on disk: two photos can share a filename when they
+            # come from different folders, and one must not overwrite the other.
+            name = Path(f.filename or "photo.jpg").name
+            dest = Path(tmp) / f"{i:04d}_{name}"
+            dest.write_bytes(f.file.read())
+            reads = jersey.read_photo(dest, wanted)
+            out.append({"filename": name,
+                        "numbers": [r["number"] for r in reads],
+                        "unsure": [r["number"] for r in reads if not r["sure"]]})
+        if not out:
+            raise HTTPException(400, "No files uploaded")
+        return {"roster": wanted, "results": out}
 
 
 @app.post("/rank")

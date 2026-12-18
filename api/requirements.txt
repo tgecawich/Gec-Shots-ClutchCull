@@ -10,3 +10,4 @@ scipy
 PyWavelets
 requests
 python-multipart
+onnxruntime
