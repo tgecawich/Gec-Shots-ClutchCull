@@ -183,6 +183,23 @@ def available() -> bool:
     return d is not None and r is not None
 
 
+def release() -> None:
+    """Let go of the text models, so their memory is not held between uses.
+
+    Measured on the 512MB server: after an ordinary culling load the process sat
+    at 396MB, and reading a single photo with the models left loaded took its
+    peak to 469MB and left it resting at 434MB, where the next cull starts 70MB
+    worse off. Loading them again costs a fraction of a second per request,
+    which is nothing next to reading four photos."""
+    global _det, _rec
+    with _read_lock:            # never while a photo is being read
+        with _lock:
+            _det = _rec = None
+    import gc
+
+    gc.collect()
+
+
 def parse_roster(text: str) -> list[str]:
     """Turn whatever the photographer typed into a clean list of numbers.
 

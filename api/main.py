@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import engine
+import gate
 import jersey
 
 app = FastAPI(title="ClutchCull API", version="2.0.0")
@@ -87,6 +88,14 @@ class RankRequest(BaseModel):
 
 
 # --- endpoints -------------------------------------------------------------
+# The number reader is dropped after every request unless this is set. Worth
+# setting only on a box with memory to spare, where it saves the reload.
+KEEP_READER_LOADED = os.getenv("CLUTCHCULL_JERSEY_KEEP_LOADED", "0") == "1"
+
+# Culling and number reading never run at the same moment: see gate.py.
+_gate = gate.Gate()
+
+
 def _memory_mb() -> dict:
     """This process's memory, so a deploy can be checked against the box's
     512MB from outside. "peak" is the most it has ever held since it started;
@@ -102,6 +111,22 @@ def _memory_mb() -> dict:
     except Exception:
         pass
     return {"peak_mb": round(peak), "now_mb": round(now) if now is not None else None}
+
+
+def _give_back_memory() -> None:
+    """Ask the C allocator to hand freed memory back to the system.
+
+    Python frees what it used for a request, but glibc keeps the pages for next
+    time, so the process rests far above what it is using (measured: 367MB
+    resting after a cull that needed 396MB at its peak). On a 512MB box that
+    idle slack is exactly the room the number reader needs. glibc only; a no-op
+    anywhere else."""
+    try:
+        import ctypes
+
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
 
 
 def _number_reading_installed() -> bool:
@@ -173,13 +198,14 @@ def cull(req: CullRequest):
         paths = _download(req.prefix, req.files, Path(tmp))
         if not paths:
             raise HTTPException(400, "No photos could be retrieved")
-        return engine.cull(
-            paths,
-            blur_threshold=req.blur_threshold,
-            duplicate_threshold=req.duplicate_threshold,
-            top_n=req.top_n,
-            preset=req.preset,
-        )
+        with _gate.cull():
+            return engine.cull(
+                paths,
+                blur_threshold=req.blur_threshold,
+                duplicate_threshold=req.duplicate_threshold,
+                top_n=req.top_n,
+                preset=req.preset,
+            )
 
 
 @app.post("/cull-upload")
@@ -203,7 +229,8 @@ async def cull_upload(
             paths.append(dest)
         if not paths:
             raise HTTPException(400, "No files uploaded")
-        return engine.cull(paths, blur_threshold, duplicate_threshold, top_n, preset)
+        with _gate.cull():
+            return engine.cull(paths, blur_threshold, duplicate_threshold, top_n, preset)
 
 
 # Sync def on purpose: FastAPI runs it in a worker thread, so concurrent chunk
@@ -220,12 +247,12 @@ def score_upload(files: list[UploadFile] = File(...)):
             paths.append(dest)
         if not paths:
             raise HTTPException(400, "No files uploaded")
-        return {"metrics": engine.compute_metrics_batch(paths)}
+        with _gate.cull():
+            return {"metrics": engine.compute_metrics_batch(paths)}
 
 
-# Sync def for the same reason as /score-upload. The reading itself is
-# serialised inside jersey.py, so overlapping requests queue instead of
-# stacking their memory.
+# Sync def for the same reason as /score-upload. Only one read runs at a time,
+# and never while a cull is running (gate.py), so their memory never stacks.
 @app.post("/numbers-upload")
 def numbers_upload(files: list[UploadFile] = File(...), roster: str = Form("")):
     """Which roster numbers are visible in each photo.
@@ -244,21 +271,38 @@ def numbers_upload(files: list[UploadFile] = File(...), roster: str = Form("")):
         raise HTTPException(400, "Give at least one player number")
     if not jersey.available():
         raise HTTPException(503, "Number reading is not available on this server")
-    with tempfile.TemporaryDirectory() as tmp:
-        out = []
-        for i, f in enumerate(files):
-            # Index-prefixed on disk: two photos can share a filename when they
-            # come from different folders, and one must not overwrite the other.
-            name = Path(f.filename or "photo.jpg").name
-            dest = Path(tmp) / f"{i:04d}_{name}"
-            dest.write_bytes(f.file.read())
-            reads = jersey.read_photo(dest, wanted)
-            out.append({"filename": name,
-                        "numbers": [r["number"] for r in reads],
-                        "unsure": [r["number"] for r in reads if not r["sure"]]})
-        if not out:
-            raise HTTPException(400, "No files uploaded")
-        return {"roster": wanted, "results": out}
+    # Wait for any cull to finish, and hold new ones back until this is done.
+    try:
+        with _gate.read():
+            return _read_numbers(files, wanted)
+    except gate.Busy:
+        # 429 on purpose: the screen treats it as "try again", not as a failure.
+        raise HTTPException(429, "The server is busy culling. Trying again.")
+
+
+def _read_numbers(files: list[UploadFile], wanted: list[str]) -> dict:
+    # Make room first, and leave none of it held afterwards: see release().
+    _give_back_memory()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = []
+            for i, f in enumerate(files):
+                # Index-prefixed on disk: two photos can share a filename when they
+                # come from different folders, and one must not overwrite the other.
+                name = Path(f.filename or "photo.jpg").name
+                dest = Path(tmp) / f"{i:04d}_{name}"
+                dest.write_bytes(f.file.read())
+                reads = jersey.read_photo(dest, wanted)
+                out.append({"filename": name,
+                            "numbers": [r["number"] for r in reads],
+                            "unsure": [r["number"] for r in reads if not r["sure"]]})
+            if not out:
+                raise HTTPException(400, "No files uploaded")
+            return {"roster": wanted, "results": out}
+    finally:
+        if not KEEP_READER_LOADED:
+            jersey.release()
+        _give_back_memory()
 
 
 @app.post("/rank")

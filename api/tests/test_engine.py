@@ -222,6 +222,22 @@ def test_reader_reads_a_plain_number_and_obeys_the_roster():
     assert jersey._read_torso(det, rec, np.full((600, 420, 3), 90, np.uint8), ["7", "23"]) is None
 
 
+def test_reader_is_let_go_after_a_request_and_comes_back():
+    """On the 512MB server the reader's models cannot stay loaded between
+    requests. Letting go must be safe to call at any time and must not stop the
+    next request from reading."""
+    jersey.release()                                             # nothing loaded: still fine
+    jersey.release()
+    if not jersey.available():
+        print("        (skipped the reload half: number-reading models not available)")
+        return
+    assert jersey._det is not None and jersey._rec is not None
+    jersey.release()
+    assert jersey._det is None and jersey._rec is None
+    assert jersey.available()                                    # loads again on demand
+    jersey.release()
+
+
 def test_numbers_endpoint_reports_what_it_was_unsure_of():
     """The screen marks doubtful placements for checking, so the endpoint has to
     say which they were: "unsure" is always a subset of "numbers"."""
@@ -243,6 +259,179 @@ def test_numbers_endpoint_reports_what_it_was_unsure_of():
         jersey.available, jersey.read_photo = real
     assert out["roster"] == ["8", "10"]
     assert out["results"] == [{"filename": "a.jpg", "numbers": ["10", "8"], "unsure": ["8"]}], out
+
+
+def _hold(ctx, entered, leave, order=None, name=None):
+    """Run one job behind the gate on its own thread: say when it got in, then
+    stay in until told to leave."""
+    import threading
+
+    def run():
+        with ctx():
+            if order is not None:
+                order.append(name)
+            entered.set()
+            leave.wait(5)
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
+
+
+def test_culls_overlap_but_a_number_read_waits_for_them():
+    """Culling and number reading do not fit in the server's memory together.
+    Culls may overlap each other, as they always have; a read must wait until
+    none is running."""
+    import threading
+    import gate
+
+    g = gate.Gate()
+    in_a, in_b, in_r = threading.Event(), threading.Event(), threading.Event()
+    out_a, out_b, out_r = threading.Event(), threading.Event(), threading.Event()
+    _hold(g.cull, in_a, out_a)
+    _hold(g.cull, in_b, out_b)
+    assert in_a.wait(2) and in_b.wait(2)                         # two culls at once
+    _hold(g.read, in_r, out_r)
+    assert not in_r.wait(0.15)                                   # the read is held
+    out_a.set()
+    assert not in_r.wait(0.15)                                   # one cull still running
+    out_b.set()
+    assert in_r.wait(2)                                          # now it reads
+    out_r.set()
+
+
+def test_a_cull_waits_while_numbers_are_being_read():
+    import threading
+    import gate
+
+    g = gate.Gate()
+    in_r, out_r, in_c, out_c = (threading.Event() for _ in range(4))
+    _hold(g.read, in_r, out_r)
+    assert in_r.wait(2)
+    _hold(g.cull, in_c, out_c)
+    assert not in_c.wait(0.15)
+    out_r.set()
+    assert in_c.wait(2)
+    out_c.set()
+
+
+def test_culls_and_reads_take_turns():
+    """A long cull must not shut a read out, and a long album job must not shut
+    a cull out: when both are queued they alternate."""
+    import threading
+    import time
+    import gate
+
+    g = gate.Gate()
+    order = []
+    ev = {k: (threading.Event(), threading.Event()) for k in ("A", "R1", "B", "R2")}
+
+    def start(name):
+        kind = g.read if name.startswith("R") else g.cull
+        return _hold(kind, ev[name][0], ev[name][1], order, name)
+
+    start("A")                                                   # a cull is running
+    assert ev["A"][0].wait(2)
+    start("R1"); time.sleep(0.1)                                 # a read queues behind it
+    start("B"); time.sleep(0.1)                                  # a later cull must not jump the read
+    assert not ev["B"][0].is_set() and not ev["R1"][0].is_set()
+    ev["A"][1].set()
+    assert ev["R1"][0].wait(2) and not ev["B"][0].wait(0.15)
+    start("R2"); time.sleep(0.1)                                 # a second read queues too
+    ev["R1"][1].set()
+    assert ev["B"][0].wait(2) and not ev["R2"][0].wait(0.15)     # the waiting cull goes first
+    ev["B"][1].set()
+    assert ev["R2"][0].wait(2)
+    ev["R2"][1].set()
+    assert order == ["A", "R1", "B", "R2"], order
+
+
+def test_a_cull_never_waits_forever_and_a_read_gives_up_cleanly():
+    """Culling is the product: if a read hangs, a cull goes ahead anyway. A read
+    that cannot get in says so, and leaves nothing behind that blocks a cull."""
+    import threading
+    import gate
+
+    g = gate.Gate(cull_wait=0.2, read_wait=0.2)
+    in_r, out_r, in_c, out_c = (threading.Event() for _ in range(4))
+    _hold(g.read, in_r, out_r)
+    assert in_r.wait(2)
+    _hold(g.cull, in_c, out_c)
+    assert not in_c.wait(0.05) and in_c.wait(2)                  # held briefly, then let through
+    try:
+        with g.read():
+            raise AssertionError("a second read got in beside the first")
+    except gate.Busy:
+        pass
+    out_r.set(); out_c.set()
+    with g.cull():                                               # nothing left waiting
+        pass
+    assert (g._culls, g._reading, g._culls_waiting, g._reads_waiting) == (0, False, 0, 0)
+
+
+def test_numbers_endpoint_asks_to_be_retried_while_a_cull_is_running():
+    """The screen retries a 429 and gives up on a 503, so "busy culling" has to
+    be a 429."""
+    import io
+    import main
+    from fastapi import HTTPException
+
+    class Upload:
+        def __init__(self, name):
+            self.filename, self.file = name, io.BytesIO(b"x")
+
+    real = jersey.available, jersey.read_photo, main._gate
+    jersey.available = lambda: True
+    jersey.read_photo = lambda path, roster, debug=False: []
+    main._gate = type(real[2])(read_wait=0.1)
+    try:
+        with main._gate.cull():
+            try:
+                main.numbers_upload(files=[Upload("a.jpg")], roster="8")
+            except HTTPException as e:
+                assert e.status_code == 429, e.status_code
+            else:
+                raise AssertionError("a read ran while a cull was running")
+        out = main.numbers_upload(files=[Upload("a.jpg")], roster="8")   # free again
+        assert out["results"] == [{"filename": "a.jpg", "numbers": [], "unsure": []}], out
+    finally:
+        jersey.available, jersey.read_photo, main._gate = real
+
+
+def test_every_cull_route_waits_for_a_number_read():
+    """The gate only helps if every way into culling goes through it: the
+    chunked route the site uses, and the single-request fallback."""
+    import asyncio
+    import io
+    import threading
+    import main
+
+    class Upload:
+        def __init__(self, name):
+            self.filename, self.file = name, io.BytesIO(b"x")
+
+        async def read(self):
+            return b"x"
+
+    real = engine.compute_metrics_batch, engine.cull, main._gate
+    main._gate = type(real[2])()
+    try:
+        for route in ("score-upload", "cull-upload"):
+            ran = threading.Event()
+            engine.compute_metrics_batch = lambda paths: ran.set() or []
+            engine.cull = lambda *a, **k: ran.set() or {}
+            if route == "score-upload":
+                call = lambda: main.score_upload(files=[Upload("a.jpg")])
+            else:
+                call = lambda: asyncio.run(main.cull_upload(files=[Upload("a.jpg")]))
+            with main._gate.read():
+                t = threading.Thread(target=call, daemon=True)
+                t.start()
+                assert not ran.wait(0.2), f"{route} culled during a number read"
+            assert ran.wait(2), f"{route} never ran once the read was done"
+            t.join(2)
+    finally:
+        engine.compute_metrics_batch, engine.cull, main._gate = real
 
 
 def test_unreadable_files_are_counted_not_fatal():
