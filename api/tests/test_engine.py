@@ -250,13 +250,14 @@ def test_numbers_endpoint_reports_what_it_was_unsure_of():
 
     canned = [{"number": "10", "sure": True, "confidence": 0.99},
               {"number": "8", "sure": False, "confidence": 0.71}]
-    real = jersey.available, jersey.read_photo
-    jersey.available = lambda: True
-    jersey.read_photo = lambda path, roster, debug=False: canned
+    real = main._number_reading_installed, jersey.find_torsos, jersey.read_torsos
+    main._number_reading_installed = lambda: True
+    jersey.find_torsos = lambda path: ["torso"]
+    jersey.read_torsos = lambda torsos, roster, debug=False: canned
     try:
         out = main.numbers_upload(files=[Upload("a.jpg")], roster="8, 10")
     finally:
-        jersey.available, jersey.read_photo = real
+        main._number_reading_installed, jersey.find_torsos, jersey.read_torsos = real
     assert out["roster"] == ["8", "10"]
     assert out["results"] == [{"filename": "a.jpg", "numbers": ["10", "8"], "unsure": ["8"]}], out
 
@@ -380,10 +381,11 @@ def test_numbers_endpoint_asks_to_be_retried_while_a_cull_is_running():
         def __init__(self, name):
             self.filename, self.file = name, io.BytesIO(b"x")
 
-    real = jersey.available, jersey.read_photo, main._gate
-    jersey.available = lambda: True
-    jersey.read_photo = lambda path, roster, debug=False: []
-    main._gate = type(real[2])(read_wait=0.1)
+    real = main._number_reading_installed, jersey.find_torsos, jersey.read_torsos, main._gate
+    main._number_reading_installed = lambda: True
+    jersey.find_torsos = lambda path: []
+    jersey.read_torsos = lambda torsos, roster, debug=False: []
+    main._gate = type(real[3])(read_wait=0.1)
     try:
         with main._gate.cull():
             try:
@@ -395,7 +397,7 @@ def test_numbers_endpoint_asks_to_be_retried_while_a_cull_is_running():
         out = main.numbers_upload(files=[Upload("a.jpg")], roster="8")   # free again
         assert out["results"] == [{"filename": "a.jpg", "numbers": [], "unsure": []}], out
     finally:
-        jersey.available, jersey.read_photo, main._gate = real
+        main._number_reading_installed, jersey.find_torsos, jersey.read_torsos, main._gate = real
 
 
 def test_every_cull_route_waits_for_a_number_read():
@@ -432,6 +434,69 @@ def test_every_cull_route_waits_for_a_number_read():
             t.join(2)
     finally:
         engine.compute_metrics_batch, engine.cull, main._gate = real
+
+
+def test_culling_models_can_be_let_go_and_come_back():
+    """The number reader makes room by letting the culling models go. Culling
+    afterwards must load them again and score exactly as before."""
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        paths = [_save(_textured(seed=21), d, "a.jpg"), _save(_textured(seed=22), d, "b.jpg")]
+        before = engine.compute_metrics_batch(paths)
+        engine.release_models()
+        engine.release_models()                                  # twice is harmless
+        assert engine._person_net is None or engine._person_net is False
+        assert all(h.detector is None for h in list(engine._face_holders))
+        after = engine.compute_metrics_batch(paths)
+        assert after == before, "scores changed after the models were reloaded"
+
+
+def test_numbers_are_read_only_after_the_culling_models_are_let_go():
+    """The order is the whole point: people are found in every photo first, the
+    culling models are let go, and only then is the reader used. Afterwards the
+    reader is let go too."""
+    import io
+    import main
+
+    class Upload:
+        def __init__(self, name):
+            self.filename, self.file = name, io.BytesIO(b"x")
+
+    calls = []
+    real = (main._number_reading_installed, jersey.find_torsos, jersey.read_torsos,
+            jersey.release, engine.release_models)
+    main._number_reading_installed = lambda: True
+    jersey.find_torsos = lambda path: calls.append("find") or ["torso"]
+    jersey.read_torsos = lambda torsos, roster, debug=False: calls.append("read") or []
+    jersey.release = lambda: calls.append("reader let go")
+    engine.release_models = lambda: calls.append("culling models let go")
+    try:
+        main.numbers_upload(files=[Upload("a.jpg"), Upload("b.jpg")], roster="8")
+    finally:
+        (main._number_reading_installed, jersey.find_torsos, jersey.read_torsos,
+         jersey.release, engine.release_models) = real
+    assert calls == ["find", "find", "culling models let go", "read", "read", "reader let go"], calls
+
+
+def test_each_request_leaves_its_memory_by_step_for_health():
+    """The server's memory cannot be reproduced on a development machine, so
+    each heavy request records what it held at each step, and /health shows it."""
+    import main
+
+    readings = iter([100.0, 100.0, 180.0, 150.0] + [150.0] * 50)
+    real = main._now_mb
+    main._now_mb = lambda: next(readings)
+    try:
+        watch = main._Watch("test")
+        watch.mark("middle")
+        watch.done()
+    finally:
+        main._now_mb = real
+    steps = main._last_memory.pop("test")
+    assert [x["step"] for x in steps] == ["start", "middle", "end"], steps
+    assert steps[0]["now_mb"] == 100 and steps[1]["now_mb"] in (100, 180, 150), steps
+    assert all(x["most_since_last_step_mb"] >= x["now_mb"] for x in steps), steps
+    assert "last" in main.health()["memory"]
 
 
 def test_unreadable_files_are_counted_not_fatal():

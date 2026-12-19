@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -88,29 +89,105 @@ class RankRequest(BaseModel):
 
 
 # --- endpoints -------------------------------------------------------------
-# The number reader is dropped after every request unless this is set. Worth
-# setting only on a box with memory to spare, where it saves the reload.
+# A number read lets the culling models go while it runs, and drops its own
+# models when it is done, unless this is set. Worth setting only on a box with
+# memory to spare, where it saves the reloads.
 KEEP_READER_LOADED = os.getenv("CLUTCHCULL_JERSEY_KEEP_LOADED", "0") == "1"
 
 # Culling and number reading never run at the same moment: see gate.py.
 _gate = gate.Gate()
 
 
+_MB = 1024 * 1024
+_last_memory: dict = {}     # memory by step through the last cull and the last read
+
+
+def _now_mb() -> float | None:
+    """What this process holds right now, in MB. Linux only."""
+    try:
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / _MB
+    except Exception:
+        return None
+
+
+def _heap_mb() -> dict | None:
+    """How the C allocator's memory splits into "in use" and "freed but kept".
+    That split says whether memory is held by something still loaded or only by
+    the allocator not handing it back. glibc 2.33 or newer; None elsewhere."""
+    try:
+        import ctypes
+
+        class Info(ctypes.Structure):
+            _fields_ = [(n, ctypes.c_size_t) for n in (
+                "arena", "ordblks", "smblks", "hblks", "hblkhd",
+                "usmblks", "fsmblks", "uordblks", "fordblks", "keepcost")]
+
+        fn = ctypes.CDLL("libc.so.6").mallinfo2
+        fn.restype = Info
+        m = fn()
+        return {"in_use_mb": round((m.uordblks + m.hblkhd) / _MB),
+                "freed_but_kept_mb": round(m.fordblks / _MB)}
+    except Exception:
+        return None
+
+
 def _memory_mb() -> dict:
     """This process's memory, so a deploy can be checked against the box's
     512MB from outside. "peak" is the most it has ever held since it started;
-    Linux reports that in KB, macOS in bytes."""
+    Linux reports that in KB, macOS in bytes. Everything is in the same unit,
+    MB of 1024 x 1024 bytes."""
     import resource
     import sys
 
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1e6 if sys.platform == "darwin" else 1024)
-    now = None
-    try:
-        with open("/proc/self/statm") as f:
-            now = int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1e6
-    except Exception:
-        pass
-    return {"peak_mb": round(peak), "now_mb": round(now) if now is not None else None}
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (_MB if sys.platform == "darwin" else 1024)
+    now = _now_mb()
+    return {"peak_mb": round(peak), "now_mb": round(now) if now is not None else None,
+            "heap": _heap_mb(), "last": _last_memory}
+
+
+class _Watch:
+    """Memory step by step through one heavy request, kept for /health.
+
+    The lifetime peak cannot say which step caused it, and this server's memory
+    cannot be reproduced on a development machine, so each request records what
+    it held at each step and the most it held in between."""
+
+    def __init__(self, kind: str):
+        self.kind, self.steps = kind, []
+        self._top = 0.0
+        self._stop = threading.Event()
+        if _now_mb() is not None:       # nothing to watch off Linux
+            threading.Thread(target=self._sample, daemon=True).start()
+        self.mark("start")
+
+    def _sample(self):
+        while not self._stop.wait(0.02):
+            self._top = max(self._top, _now_mb() or 0.0)
+
+    def mark(self, step: str) -> None:
+        now = _now_mb()
+        top, self._top = max(self._top, now or 0.0), 0.0
+        heap = _heap_mb() or {}
+        self.steps.append({"step": step,
+                           "now_mb": round(now) if now is not None else None,
+                           "most_since_last_step_mb": round(top) if now is not None else None,
+                           **heap})
+
+    def done(self) -> None:
+        self.mark("end")
+        self._stop.set()
+        _last_memory[self.kind] = self.steps
+
+
+def _watched_cull(work):
+    """Run one piece of culling behind the gate, recording its memory."""
+    with _gate.cull():
+        watch = _Watch("cull")
+        try:
+            return work()
+        finally:
+            watch.done()
 
 
 def _give_back_memory() -> None:
@@ -148,7 +225,10 @@ def health():
         "number_reading": _number_reading_installed(),
         "r2": _r2() is not None and bool(_bucket()),
         "presets": list(engine.SCORING_PRESETS),
-        "person_detection": engine.person_detection_enabled() and engine._get_person_net() is not None,
+        # Not while numbers are being read: the reader has just let the person
+        # detector go to make room, and asking here would load it straight back.
+        "person_detection": engine.person_detection_enabled()
+        and (_gate.reading or engine._get_person_net() is not None),
         "metrics_width": engine.METRICS_MAX_WIDTH,
         "yolox_size": engine.YOLOX_SIZE,
         "workers": engine._cpu_workers(100),
@@ -198,14 +278,13 @@ def cull(req: CullRequest):
         paths = _download(req.prefix, req.files, Path(tmp))
         if not paths:
             raise HTTPException(400, "No photos could be retrieved")
-        with _gate.cull():
-            return engine.cull(
-                paths,
-                blur_threshold=req.blur_threshold,
-                duplicate_threshold=req.duplicate_threshold,
-                top_n=req.top_n,
-                preset=req.preset,
-            )
+        return _watched_cull(lambda: engine.cull(
+            paths,
+            blur_threshold=req.blur_threshold,
+            duplicate_threshold=req.duplicate_threshold,
+            top_n=req.top_n,
+            preset=req.preset,
+        ))
 
 
 @app.post("/cull-upload")
@@ -229,8 +308,7 @@ async def cull_upload(
             paths.append(dest)
         if not paths:
             raise HTTPException(400, "No files uploaded")
-        with _gate.cull():
-            return engine.cull(paths, blur_threshold, duplicate_threshold, top_n, preset)
+        return _watched_cull(lambda: engine.cull(paths, blur_threshold, duplicate_threshold, top_n, preset))
 
 
 # Sync def on purpose: FastAPI runs it in a worker thread, so concurrent chunk
@@ -247,8 +325,7 @@ def score_upload(files: list[UploadFile] = File(...)):
             paths.append(dest)
         if not paths:
             raise HTTPException(400, "No files uploaded")
-        with _gate.cull():
-            return {"metrics": engine.compute_metrics_batch(paths)}
+        return {"metrics": _watched_cull(lambda: engine.compute_metrics_batch(paths))}
 
 
 # Sync def for the same reason as /score-upload. Only one read runs at a time,
@@ -269,7 +346,7 @@ def numbers_upload(files: list[UploadFile] = File(...), roster: str = Form("")):
     wanted = jersey.parse_roster(roster)
     if not wanted:
         raise HTTPException(400, "Give at least one player number")
-    if not jersey.available():
+    if not _number_reading_installed():      # checked without loading the reader
         raise HTTPException(503, "Number reading is not available on this server")
     # Wait for any cull to finish, and hold new ones back until this is done.
     try:
@@ -281,28 +358,42 @@ def numbers_upload(files: list[UploadFile] = File(...), roster: str = Form("")):
 
 
 def _read_numbers(files: list[UploadFile], wanted: list[str]) -> dict:
-    # Make room first, and leave none of it held afterwards: see release().
+    """In an order that keeps the least in memory at once: find the people in
+    every photo, let the culling models go, and only then load the reader."""
+    lean = not KEEP_READER_LOADED
     _give_back_memory()
+    watch = _Watch("read")
     try:
+        names, torsos = [], []
         with tempfile.TemporaryDirectory() as tmp:
-            out = []
             for i, f in enumerate(files):
                 # Index-prefixed on disk: two photos can share a filename when they
                 # come from different folders, and one must not overwrite the other.
                 name = Path(f.filename or "photo.jpg").name
                 dest = Path(tmp) / f"{i:04d}_{name}"
                 dest.write_bytes(f.file.read())
-                reads = jersey.read_photo(dest, wanted)
-                out.append({"filename": name,
-                            "numbers": [r["number"] for r in reads],
-                            "unsure": [r["number"] for r in reads if not r["sure"]]})
-            if not out:
-                raise HTTPException(400, "No files uploaded")
-            return {"roster": wanted, "results": out}
+                names.append(name)
+                torsos.append(jersey.find_torsos(dest))
+        if not names:
+            raise HTTPException(400, "No files uploaded")
+        watch.mark("people found")
+        if lean:
+            engine.release_models()
+            _give_back_memory()
+        watch.mark("culling models let go")
+        out = []
+        for name, cut in zip(names, torsos):
+            reads = jersey.read_torsos(cut, wanted)
+            out.append({"filename": name,
+                        "numbers": [r["number"] for r in reads],
+                        "unsure": [r["number"] for r in reads if not r["sure"]]})
+        watch.mark("numbers read")
+        return {"roster": wanted, "results": out}
     finally:
-        if not KEEP_READER_LOADED:
+        if lean:
             jersey.release()
         _give_back_memory()
+        watch.done()
 
 
 @app.post("/rank")

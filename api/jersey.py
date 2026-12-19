@@ -426,25 +426,17 @@ def _read_torso(det, rec, bgr: np.ndarray, roster: list[str], trace: list | None
     return _settle(readings)
 
 
-def read_photo(path: Path, roster: list[str], debug: bool = False):
-    """Every roster number readable on the photo's main subjects.
+def find_torsos(path: Path) -> list:
+    """The torso of each main subject in a photo, cut out and ready to read.
 
-    -> [{"number": "10", "sure": True, "confidence": 0.99}], best first. With no
-    roster, any one- or two-digit number is accepted. With debug=True also
-    returns every raw reading."""
-    det, rec = _models()
-    if det is None:
-        return [] if not debug else ([], [])
-    with _read_lock:
-        return _read_photo(det, rec, path, roster, debug)
-
-
-def _read_photo(det, rec, path: Path, roster: list[str], debug: bool):
+    This half needs only the person detector, not the text models, so a server
+    short of memory can do it for a whole request, let the person detector go,
+    and only then load the reader."""
     try:
         im = Image.open(path)
         im = engine.ImageOps.exif_transpose(im).convert("RGB")
     except Exception:
-        return [] if not debug else ([], [])
+        return []
 
     W, H = im.size
     small = im.copy()
@@ -452,15 +444,36 @@ def _read_photo(det, rec, path: Path, roster: list[str], debug: bool):
     sc = W / small.size[0]
     people = engine.detect_persons(cv2.cvtColor(np.array(small), cv2.COLOR_RGB2BGR))
 
-    found: dict[str, dict] = {}
-    trace: list = []
+    torsos = []
     for (x, y, w, h, _c) in subjects(people):
         # Shoulders to hips, sides trimmed: where a number is, front or back.
         x0 = max(0, int((x + w * 0.06) * sc)); y0 = max(0, int((y + h * 0.12) * sc))
         x1 = min(W, int((x + w * 0.94) * sc)); y1 = min(H, int((y + h * 0.66) * sc))
         if x1 - x0 < 40 or y1 - y0 < 40:
             continue
-        bgr = cv2.cvtColor(np.array(im.crop((x0, y0, x1, y1))), cv2.COLOR_RGB2BGR)
+        torsos.append(cv2.cvtColor(np.array(im.crop((x0, y0, x1, y1))), cv2.COLOR_RGB2BGR))
+    return torsos
+
+
+def read_torsos(torsos: list, roster: list[str], debug: bool = False):
+    """Every roster number readable on these torsos (one photo's worth).
+
+    -> [{"number": "10", "sure": True, "confidence": 0.99}], best first. With no
+    roster, any one- or two-digit number is accepted. With debug=True also
+    returns every raw reading."""
+    if not torsos:                  # nobody in the photo: nothing to load
+        return [] if not debug else ([], [])
+    with _read_lock:                # release() waits for this, so the models stay put
+        det, rec = _models()
+        if det is None:
+            return [] if not debug else ([], [])
+        return _read_torsos(det, rec, torsos, roster, debug)
+
+
+def _read_torsos(det, rec, torsos: list, roster: list[str], debug: bool):
+    found: dict[str, dict] = {}
+    trace: list = []
+    for bgr in torsos:
         try:
             got = _read_torso(det, rec, bgr, roster, trace if debug else None)
         except Exception:
@@ -474,6 +487,11 @@ def _read_photo(det, rec, path: Path, roster: list[str], debug: bool):
 
     out = sorted(found.values(), key=lambda r: (not r["sure"], -r["confidence"]))
     return (out, trace) if debug else out
+
+
+def read_photo(path: Path, roster: list[str], debug: bool = False):
+    """find_torsos then read_torsos, for one photo."""
+    return read_torsos(find_torsos(path), roster, debug)
 
 
 def find_numbers(path: Path, roster: list[str], debug: bool = False):

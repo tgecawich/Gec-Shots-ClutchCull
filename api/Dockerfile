@@ -32,6 +32,11 @@ RUN pip download --no-deps --no-cache-dir -d /tmp/rapidocr rapidocr==3.10.1 && \
 
 COPY . ./
 
+# glibc gives every thread its own pool of memory and is slow to hand any of
+# it back, which on a 512MB box is the difference between fitting and not.
+# Two pools for the whole process instead of one per thread.
+ENV MALLOC_ARENA_MAX=2
+
 # Listens on $PORT (Render) with a 7860 fallback (Hugging Face).
 EXPOSE 7860
 CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-7860}"]

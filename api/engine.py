@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import threading
+import weakref
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -287,7 +288,22 @@ YUNET_MODEL_URL = (
     "https://github.com/opencv/opencv_zoo/raw/main/models/"
     "face_detection_yunet/face_detection_yunet_2023mar.onnx"
 )
+
+
+class _FaceHolder:
+    """One thread's face detector. The detector is not safe to share between
+    threads, so each thread has its own; it sits in a holder so that
+    release_models() can let go of every thread's detector, not just its own."""
+    __slots__ = ("detector", "failed", "__weakref__")
+
+    def __init__(self):
+        self.detector = None
+        self.failed = False
+
+
 _face_detector_local = threading.local()
+_face_holders: "weakref.WeakSet[_FaceHolder]" = weakref.WeakSet()
+_face_holders_lock = threading.Lock()
 _yunet_lock = threading.Lock()
 _yunet_attempted = False
 
@@ -352,18 +368,26 @@ def ensure_yunet_model() -> bool:
 
 
 def _get_face_detector():
-    det = getattr(_face_detector_local, "detector", None)
+    holder = getattr(_face_detector_local, "holder", None)
+    if holder is None:
+        holder = _face_detector_local.holder = _FaceHolder()
+        with _face_holders_lock:
+            _face_holders.add(holder)
+    if holder.failed:
+        return None
+    det = holder.detector
     if det is None:
         if not ensure_yunet_model() or not hasattr(cv2, "FaceDetectorYN"):
-            _face_detector_local.detector = False
+            holder.failed = True
             return None
         try:
-            _face_detector_local.detector = cv2.FaceDetectorYN.create(
+            det = holder.detector = cv2.FaceDetectorYN.create(
                 str(YUNET_MODEL_PATH), "", (320, 320), 0.6, 0.3, 5000
             )
         except Exception:
-            _face_detector_local.detector = False
-    return _face_detector_local.detector or None
+            holder.failed = True
+            return None
+    return det
 
 
 def detect_faces(bgr):
@@ -453,6 +477,26 @@ def _get_person_net():
                     except Exception:
                         _person_net = False
     return _person_net or None
+
+
+def release_models() -> None:
+    """Let go of the person detector and every thread's face detector. Each
+    loads again the next time it is needed.
+
+    For the one caller that needs the room: the number reader, which only runs
+    while no cull is running (gate.py). A cull that is somehow mid-photo keeps
+    working, because it holds its own reference until it is done."""
+    global _person_net
+    with _yolox_lock:
+        if _person_net is not None and _person_net is not False:   # keep a recorded failure
+            _person_net = None
+    with _face_holders_lock:
+        holders = list(_face_holders)
+    for h in holders:
+        h.detector = None
+    import gc
+
+    gc.collect()
 
 
 _YOLOX_GRID = None

@@ -38,6 +38,10 @@ class Gate:
         # turn to culls; a finished cull hands it back.
         self._turn = "read"
 
+    @property
+    def reading(self) -> bool:
+        return self._reading
+
     @contextmanager
     def cull(self):
         with self._cond:
